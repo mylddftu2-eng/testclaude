@@ -1,4 +1,4 @@
-// Từ vựng trọng điểm HSK4 & HSK5
+// Từ vựng trọng điểm HSK4 & HSK5 (HSK3 và HSK4 bổ sung nằm trong data-vocab-extra.js)
 // Định dạng mỗi dòng: chữ Hán | pinyin | nghĩa | câu ví dụ | dịch câu ví dụ
 const VOCAB_RAW = {
   4: `
@@ -338,10 +338,20 @@ const VOCAB_RAW = {
 };
 
 function parseVocab(raw, level) {
-  return raw.trim().split('\n').map(line => {
+  return raw.trim().split('\n').filter(l => l.trim()).map(line => {
     const [h, p, v, ex, exv] = line.split('|');
     return { id: level + ':' + h, h, p, v, ex, exv, level: String(level) };
   });
 }
 
-const VOCAB = [...parseVocab(VOCAB_RAW[4], 4), ...parseVocab(VOCAB_RAW[5], 5)];
+// gộp và loại bỏ từ trùng (nếu một từ có ở nhiều cấp, giữ cấp thấp nhất)
+const VOCAB = (() => {
+  const seen = new Set(), out = [];
+  const lists = [
+    parseVocab(VOCAB_RAW_3, 3),
+    parseVocab(VOCAB_RAW[4] + '\n' + VOCAB_RAW_4B, 4),
+    parseVocab(VOCAB_RAW[5], 5),
+  ];
+  for (const w of lists.flat()) { if (!seen.has(w.h)) { seen.add(w.h); out.push(w); } }
+  return out;
+})();

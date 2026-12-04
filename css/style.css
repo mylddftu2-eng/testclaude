@@ -84,6 +84,7 @@ h3 { font-size: 16px; margin: 0 0 8px; }
 .chip.active { background: var(--red-soft); border-color: var(--red); color: var(--red); }
 
 .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--paper); color: var(--muted); border: 1px solid var(--line); }
+.badge.l3 { background: #eaf3fb; color: #2b6aa3; border-color: #c4dcf1; }
 .badge.l4 { background: #e6f4f1; color: #1f7a6f; border-color: #bfe3dc; }
 .badge.l5 { background: #fdf3e1; color: #a8741a; border-color: #f2d9a6; }
 .badge.lc { background: #eef0fb; color: #4652a8; border-color: #cfd4f3; }
@@ -119,7 +120,7 @@ label.field > input, label.field > select { margin-top: 4px; }
 .heat i.today { outline: 2px solid var(--red); outline-offset: -1px; }
 
 /* ---------- roadmap ---------- */
-.timeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.timeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 .phase { border-radius: 12px; padding: 14px; color: var(--ink); border: 1px solid var(--line); background: #fff; position: relative; overflow: hidden; }
 .phase::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c); }
 .phase.current { box-shadow: 0 0 0 2px var(--c); }
@@ -239,3 +240,22 @@ label.field > input, label.field > select { margin-top: 4px; }
   .top-stats .hide-xs { display: none; }
   .writer-box { width: 160px; height: 160px; }
 }
+
+/* ---------- luyện đề ---------- */
+.typecard { display: block; color: var(--ink); transition: .15s; }
+.typecard:hover { border-color: var(--red); transform: translateY(-1px); }
+.mockcard { background: linear-gradient(135deg, #fff, #fdf1ee); border-color: #f1cfc8; }
+.qcard { max-width: 760px; }
+.q-sent { font-size: 24px; text-align: center; margin: 14px 0 18px; line-height: 1.6; }
+.star { font-size: 20px; text-align: center; background: var(--paper); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+.passage { font-size: 18px; line-height: 1.8; background: var(--paper); border-radius: 12px; padding: 14px 16px; }
+.abc { display: grid; gap: 8px; margin: 12px 0 16px; }
+.abc > div { background: var(--paper); border-radius: 10px; padding: 10px 14px; font-size: 18px; }
+.abc b { color: var(--red); margin-right: 6px; }
+.pyblank { display: inline-block; min-width: 70px; border-bottom: 2px solid var(--red); color: var(--red); font-family: system-ui, sans-serif; font-size: 17px; padding: 0 6px; margin: 0 4px; }
+.qcard .opt { text-align: left; display: flex; gap: 10px; align-items: center; }
+.opt .lt { color: var(--muted); font-size: 14px; flex: none; }
+.opt.hzo { font-family: var(--hz); font-size: 19px; }
+.options.two { grid-template-columns: 1fr 1fr; }
+.feedback .hz { font-size: 17px; }
+.opt .lt { font-family: system-ui, sans-serif; }

@@ -31,8 +31,8 @@ function toast(msg) {
 const KEY = 'hsk5-boya-v1';
 const defaults = () => ({
   cards: {}, newLog: {}, days: [], roadmap: {}, weekNotes: {}, custom: [], daily: {}, grammarDone: {},
-  settings: { newPerDay: 10, showPinyin: false, reverse: false, rate: 0.85, startDate: today(), examDate: '', deck: '4' },
-  stats: { quizRight: 0, quizTotal: 0 },
+  settings: { newPerDay: 10, showPinyin: false, reverse: false, rate: 0.85, startDate: today(), examDate: '', deck: '3' },
+  stats: { quizRight: 0, quizTotal: 0 }, examLog: [],
 });
 function load() {
   try {
@@ -60,7 +60,7 @@ function wordsOfDeck(deck) {
   if (deck === 'c') return customWords();
   return VOCAB.filter(w => w.level === deck);
 }
-const levelName = l => ({ '4': 'HSK4', '5': 'HSK5', 'c': 'Của tôi' }[l] || l);
+const levelName = l => ({ '3': 'HSK3', '4': 'HSK4', '5': 'HSK5', 'c': 'Của tôi' }[l] || l);
 function status(id) {
   const c = S.cards[id];
   if (!c) return ['new', 'Chưa học'];
@@ -126,13 +126,14 @@ function renderTopStats() {
     <span title="Thẻ cần ôn hôm nay">🃏 <b>${due}</b><span class="hide-xs"> cần ôn</span></span>`;
 }
 
+const rk = (w, i) => `r2w${w}-${i}`; // khóa lưu việc trong lộ trình (r2 = lộ trình 32 tuần)
 function currentWeek() {
   const start = new Date(S.settings.startDate + 'T00:00:00').getTime();
   const w = Math.floor((startOfDay() - start) / (7 * DAY)) + 1;
-  return Math.min(24, Math.max(1, w));
+  return Math.min(TOTAL_WEEKS, Math.max(1, w));
 }
 function weekProgress(w) {
-  const wk = WEEKS[w - 1]; const done = wk.tasks.filter((_, i) => S.roadmap[`w${w}-${i}`]).length;
+  const wk = WEEKS[w - 1]; const done = wk.tasks.filter((_, i) => S.roadmap[rk(w, i)]).length;
   return [done, wk.tasks.length];
 }
 
@@ -143,7 +144,7 @@ routes.home = (app) => {
   const w = currentWeek(); const wk = WEEKS[w - 1]; const ph = PHASES.find(p => p.id === wk.phase);
   const learned = id => !!S.cards[id];
   const lv = l => { const ws = VOCAB.filter(x => x.level === l); return [ws.filter(x => learned(x.id)).length, ws.length]; };
-  const [l4, n4] = lv('4'), [l5, n5] = lv('5');
+  const [l3, n3] = lv('3'), [l4, n4] = lv('4'), [l5, n5] = lv('5');
   const cw = customWords(); const lc = cw.filter(x => learned(x.id)).length;
   const mastered = Object.values(S.cards).filter(c => c.i >= 21).length;
   const due = dueIds().length;
@@ -153,7 +154,7 @@ routes.home = (app) => {
     const days = Math.ceil((new Date(S.settings.examDate + 'T00:00:00') - startOfDay()) / DAY);
     countdown = days >= 0 ? `Còn <b>${days}</b> ngày đến kỳ thi HSK5` : 'Kỳ thi đã qua — cập nhật ngày thi mới nhé!';
   }
-  const links = { review: '#/flash', new: '#/flash', hanzi: '#/hanzi', boya: '#/words/add', talk: '#/talk', write: '#/grammar/order' };
+  const links = { review: '#/flash', new: '#/flash', exam: '#/exam', hanzi: '#/hanzi', boya: '#/words/add', talk: '#/talk' };
 
   // lịch hoạt động 12 tuần
   const set = new Set(S.days); const cells = [];
@@ -165,8 +166,8 @@ routes.home = (app) => {
   app.innerHTML = `
   <div class="stack">
     <div class="card hero">
-      <h1>加油！Mục tiêu: HSK5 🎯</h1>
-      <p>Tuần <b>${w}</b>/24 · Giai đoạn ${ph.id}: <b>${ph.name}</b></p>
+      <h1>加油！HSK3 → HSK4 → HSK5 🎯</h1>
+      <p>Tuần <b>${w}</b>/${TOTAL_WEEKS} · Giai đoạn ${ph.id}: <b>${ph.name}</b></p>
       <p>${countdown || 'Đặt ngày thi ở phần Cài đặt bên dưới để xem đếm ngược.'}</p>
     </div>
 
@@ -193,7 +194,7 @@ routes.home = (app) => {
         <div class="row"><h2 style="margin:0">🗺️ Tuần ${w}: việc cần làm</h2><span class="spacer"></span>
           <a class="btn sm" href="#/roadmap">Lộ trình</a></div>
         <p class="muted small" style="margin:6px 0 8px">${esc(ph.book)}</p>
-        ${wk.tasks.map((t, i) => { const k = `w${w}-${i}`; return `
+        ${wk.tasks.map((t, i) => { const k = rk(w, i); return `
           <label class="check ${S.roadmap[k] ? 'done' : ''}"><input type="checkbox" data-road="${k}" ${S.roadmap[k] ? 'checked' : ''}><span>${esc(t)}</span></label>`; }).join('')}
       </div>
     </div>
@@ -201,15 +202,16 @@ routes.home = (app) => {
     <div class="grid g2">
       <div class="card">
         <h2>📈 Tiến độ từ vựng</h2>
-        ${[['HSK4 trọng điểm', l4, n4, '#/flash/4'], ['HSK5 trọng điểm', l5, n5, '#/flash/5'], ['Từ của tôi (Boya)', lc, cw.length, '#/words/add']].map(([n, a, b, h]) => `
+        ${[['HSK3 (ôn tập)', l3, n3, '#/flash/3'], ['HSK4 trọng điểm', l4, n4, '#/flash/4'], ['HSK5 trọng điểm', l5, n5, '#/flash/5'], ['Từ của tôi (Boya)', lc, cw.length, '#/words/add']].map(([n, a, b, h]) => `
           <div style="margin-bottom:12px"><div class="row small"><a href="${h}">${n}</a><span class="spacer"></span><span class="muted">${a}/${b}</span></div>
           <div class="progress"><div style="width:${pct(a, b)}%"></div></div></div>`).join('')}
-        <p class="small muted" style="margin:0">Mẹo: HSK5 cần ~2.500 từ. Hãy thêm từ mới từng bài Boya vào <a href="#/words/add">Từ của tôi</a> để học bằng thẻ.</p>
+        <p class="small muted" style="margin:0">Mẹo: HSK4 cần ~1.200 từ, HSK5 ~2.500 từ. Hãy thêm từ mới từng bài Boya vào <a href="#/words/add">Từ của tôi</a> để học bằng thẻ.</p>
       </div>
       <div class="card">
         <h2>🗓️ 12 tuần gần đây</h2>
         <div class="heat">${cells.join('')}</div>
         <p class="small muted">Mỗi ô là một ngày có học. Đừng để đứt chuỗi!</p>
+        ${examHistoryHtml(3)}
         <p class="small">Quiz mặt chữ: <b>${S.stats.quizRight}</b>/${S.stats.quizTotal} đúng (${pct(S.stats.quizRight, S.stats.quizTotal)}%)</p>
       </div>
     </div>
@@ -267,8 +269,8 @@ routes.home = (app) => {
 routes.roadmap = (app) => {
   const cw = currentWeek();
   app.innerHTML = `
-  <h1>🗺️ Lộ trình HSK4 → HSK5 (24 tuần)</h1>
-  <p class="sub">Bắt đầu: ${S.settings.startDate} · Bạn đang ở <b>tuần ${cw}</b>. Mỗi ngày ~60 phút, mỗi tuần 1 bài Boya. Đổi ngày bắt đầu trong <a href="#/home">Cài đặt</a>.</p>
+  <h1>🗺️ Lộ trình HSK3 → HSK4 → HSK5 (${TOTAL_WEEKS} tuần)</h1>
+  <p class="sub">Bắt đầu: ${S.settings.startDate} · Bạn đang ở <b>tuần ${cw}</b>. Ôn chắc HSK3, học kỹ HSK4 rồi mới lên HSK5. Mỗi ngày ~60 phút. Đổi ngày bắt đầu trong <a href="#/home">Cài đặt</a>. Học nhanh hơn thì cứ đánh dấu xong và chuyển tuần.</p>
 
   <div class="timeline">${PHASES.map(p => {
     let d = 0, t = 0; for (let w = p.from; w <= p.to; w++) { const [a, b] = weekProgress(w); d += a; t += b; }
@@ -281,14 +283,14 @@ routes.roadmap = (app) => {
 
   <div class="grid g2" style="margin-top:16px">
     <div class="card">
-      <h2>📝 Cấu trúc đề HSK5 (HSK 2.0)</h2>
+      <h2>📝 Cấu trúc đề HSK (HSK 2.0)</h2>
       <table class="exam-table">
-        <tr><th>Phần</th><th>Số câu</th><th>Thời gian</th></tr>
-        <tr><td>听力 Nghe</td><td>45</td><td>~30 phút</td></tr>
-        <tr><td>阅读 Đọc</td><td>45</td><td>45 phút</td></tr>
-        <tr><td>书写 Viết</td><td>10 (8 sắp xếp câu + 2 đoạn văn 80 chữ)</td><td>40 phút</td></tr>
+        <tr><th></th><th>Nghe</th><th>Đọc</th><th>Viết</th><th>Từ</th></tr>
+        <tr><td><b>HSK3</b></td><td>40 câu</td><td>30 câu</td><td>10 câu</td><td>600</td></tr>
+        <tr><td><b>HSK4</b></td><td>45 câu</td><td>40 câu</td><td>15 câu</td><td>1.200</td></tr>
+        <tr><td><b>HSK5</b></td><td>45 câu</td><td>45 câu</td><td>10 câu</td><td>2.500</td></tr>
       </table>
-      <p class="small muted">Tổng 300 điểm, đạt từ 180. Lượng từ yêu cầu ~2.500. Nếu bạn thi theo chuẩn HSK 3.0 mới, hãy kiểm tra lại cấu trúc đề tại điểm thi.</p>
+      <p class="small muted">Mỗi phần 100 điểm, tổng 300, đạt từ 180. Các dạng bài đều có trong mục <a href="#/exam">Luyện đề</a>. Nếu thi theo chuẩn HSK 3.0 mới, hãy kiểm tra lại cấu trúc đề tại điểm thi.</p>
     </div>
     <div class="card">
       <h2>📘 Gắn với giáo trình Boya</h2>
@@ -307,7 +309,7 @@ routes.roadmap = (app) => {
             <div class="small muted">${d}/${t} việc${S.weekNotes[wk.w] ? ' · Boya: ' + esc(S.weekNotes[wk.w]) : ''}</div></div>
             <div style="width:90px" class="progress"><div style="width:${pct(d, t)}%"></div></div></summary>
           <div class="wbody">
-            ${wk.tasks.map((task, i) => { const k = `w${wk.w}-${i}`; return `<label class="check ${S.roadmap[k] ? 'done' : ''}"><input type="checkbox" data-road="${k}" ${S.roadmap[k] ? 'checked' : ''}><span>${esc(task)}</span></label>`; }).join('')}
+            ${wk.tasks.map((task, i) => { const k = rk(wk.w, i); return `<label class="check ${S.roadmap[k] ? 'done' : ''}"><input type="checkbox" data-road="${k}" ${S.roadmap[k] ? 'checked' : ''}><span>${esc(task)}</span></label>`; }).join('')}
             <label class="field" style="margin-top:8px">Bài Boya tuần này (ví dụ: 冲刺篇 I – 第3课)<input type="text" data-note="${wk.w}" value="${esc(S.weekNotes[wk.w] || '')}"></label>
           </div></details>`;
       }).join('')}`).join('')}
@@ -325,7 +327,7 @@ routes.roadmap = (app) => {
    ========================================================= */
 let FS = null;
 routes.flash = (app, [deckArg]) => {
-  if (deckArg && ['4', '5', 'c', 'all'].includes(deckArg)) { S.settings.deck = deckArg; save(); }
+  if (deckArg && ['3', '4', '5', 'c', 'all'].includes(deckArg)) { S.settings.deck = deckArg; save(); }
   const deck = S.settings.deck;
   const words = wordsOfDeck(deck);
   const due = dueIds(deck);
@@ -340,7 +342,7 @@ routes.flash = (app, [deckArg]) => {
   <div class="flash-wrap">
     <h1>🃏 Thẻ từ</h1>
     <p class="sub">Lặp lại ngắt quãng: thẻ nhớ tốt sẽ xuất hiện thưa dần, thẻ hay quên sẽ quay lại sớm.</p>
-    <div class="tabs">${['4', '5', 'c', 'all'].map(d => `<a class="tab ${d === deck ? 'active' : ''}" href="#/flash/${d}">${d === 'all' ? 'Tất cả' : levelName(d)}</a>`).join('')}</div>
+    <div class="tabs">${['3', '4', '5', 'c', 'all'].map(d => `<a class="tab ${d === deck ? 'active' : ''}" href="#/flash/${d}">${d === 'all' ? 'Tất cả' : levelName(d)}</a>`).join('')}</div>
     <div class="row small muted" style="margin-bottom:10px">
       <span>Cần ôn: <b id="fDue">${due.length}</b></span><span>· Từ mới còn: <b id="fNew">${Math.min(left, fresh.length)}</b></span>
       <span class="spacer"></span>
@@ -686,28 +688,34 @@ function listenPage(box) {
 /* =========================================================
    TRANG: NGỮ PHÁP
    ========================================================= */
-let ORD = null;
+let ORD = null, GLV = 'all';
 routes.grammar = (app, [tab = 'list']) => {
   const tabs = [['list', '📐 Cấu trúc trọng điểm'], ['order', '🧱 Sắp xếp câu (dạng đề HSK5)']];
   app.innerHTML = `
-    <h1>📐 Ngữ pháp HSK4 → HSK5</h1>
+    <h1>📐 Ngữ pháp HSK3 → HSK5</h1>
     <p class="sub">Liên từ và cấu trúc câu phức là chìa khóa cho phần Đọc và Viết của HSK5.</p>
     <div class="tabs">${tabs.map(([k, n]) => `<a class="tab ${k === tab ? 'active' : ''}" href="#/grammar/${k}">${n}</a>`).join('')}</div>
     <div id="gm"></div>`;
   const box = $('#gm');
   if (tab === 'list') {
-    const done = GRAMMAR.filter((_, i) => S.grammarDone[i]).length;
-    box.innerHTML = `<div class="row" style="margin-bottom:12px"><span class="muted">Đã nắm: <b>${done}</b>/${GRAMMAR.length}</span>
-      <div class="progress" style="flex:1;max-width:300px"><div style="width:${pct(done, GRAMMAR.length)}%"></div></div></div>
-      <div class="grid g2">${GRAMMAR.map((g, i) => `
+    const gk = g => 'g:' + g.pat; // lưu theo mẫu câu để không lệch khi thêm mục mới
+    const done = GRAMMAR.filter(g => S.grammarDone[gk(g)]).length;
+    const shown = GRAMMAR.map((g, i) => [g, i]).filter(([g]) => GLV === 'all' || g.lv === GLV);
+    box.innerHTML = `<div class="row" style="margin-bottom:12px">
+      ${[['all', 'Tất cả'], ['3', 'HSK3'], ['4', 'HSK4'], ['5', 'HSK5']].map(([k, n]) => `<button class="chip ${GLV === k ? 'active' : ''}" data-glv="${k}">${n}</button>`).join('')}
+      <span class="spacer"></span><span class="muted">Đã nắm: <b>${done}</b>/${GRAMMAR.length}</span>
+      <div class="progress" style="flex:1;max-width:200px"><div style="width:${pct(done, GRAMMAR.length)}%"></div></div></div>
+      <div class="grid g2">${shown.map(([g, i]) => `
       <div class="card gram">
         <div class="row"><span class="pat">${esc(g.pat)}</span><span class="spacer"></span>
-          <label class="row small"><input type="checkbox" data-gd="${i}" ${S.grammarDone[i] ? 'checked' : ''}> Đã nắm</label></div>
+          <span class="badge l${g.lv}">${levelName(g.lv)}</span>
+          <label class="row small"><input type="checkbox" data-gd="${i}" ${S.grammarDone[gk(g)] ? 'checked' : ''}> Đã nắm</label></div>
         <div style="font-weight:600;margin:2px 0 8px">${esc(g.vi)}</div>
         <div class="row" style="gap:6px"><span class="ex">${esc(g.ex)}</span>${sayBtn(g.ex)}</div>
         <div class="small muted">${esc(g.exv)}</div>
         <div class="tip">📌 ${esc(g.note)}</div></div>`).join('')}</div>`;
-    box.addEventListener('change', e => { if (e.target.dataset.gd) { S.grammarDone[e.target.dataset.gd] = e.target.checked; markStudied(); routes.grammar(app, ['list']); } });
+    box.addEventListener('change', e => { if (e.target.dataset.gd) { S.grammarDone[gk(GRAMMAR[+e.target.dataset.gd])] = e.target.checked; markStudied(); routes.grammar(app, ['list']); } });
+    $$('[data-glv]', box).forEach(b => b.onclick = () => { GLV = b.dataset.glv; routes.grammar(app, ['list']); });
   } else orderPage(box);
 };
 function orderPage(box) {
@@ -748,7 +756,7 @@ routes.words = (app, [tab = 'list']) => {
   const tabs = [['list', '📚 Danh sách từ'], ['add', '➕ Thêm từ Boya']];
   app.innerHTML = `
     <h1>📚 Từ vựng</h1>
-    <p class="sub">${VOCAB.filter(w => w.level === '4').length} từ HSK4 + ${VOCAB.filter(w => w.level === '5').length} từ HSK5 trọng điểm, cộng với từ bạn tự thêm từ giáo trình Boya.</p>
+    <p class="sub">${['3', '4', '5'].map(l => `${VOCAB.filter(w => w.level === l).length} từ ${levelName(l)}`).join(' · ')}, cộng với từ bạn tự thêm từ giáo trình Boya.</p>
     <div class="tabs">${tabs.map(([k, n]) => `<a class="tab ${k === tab ? 'active' : ''}" href="#/words/${k}">${n}</a>`).join('')}</div>
     <div id="wd"></div>`;
   const box = $('#wd');
@@ -760,7 +768,7 @@ function wordList(box) {
     <div class="card">
       <div class="row" style="margin-bottom:10px">
         <input type="search" id="wq" placeholder="Tìm chữ Hán, pinyin hoặc nghĩa…" value="${esc(WF.q)}" style="flex:2;min-width:180px">
-        <select id="wlv" style="flex:1;min-width:120px">${[['all', 'Tất cả cấp'], ['4', 'HSK4'], ['5', 'HSK5'], ['c', 'Của tôi']].map(([v, n]) => `<option value="${v}" ${WF.lv === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        <select id="wlv" style="flex:1;min-width:120px">${[['all', 'Tất cả cấp'], ['3', 'HSK3'], ['4', 'HSK4'], ['5', 'HSK5'], ['c', 'Của tôi']].map(([v, n]) => `<option value="${v}" ${WF.lv === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
         <select id="wst" style="flex:1;min-width:120px">${[['all', 'Mọi trạng thái'], ['new', 'Chưa học'], ['learn', 'Đang học'], ['master', 'Thành thạo']].map(([v, n]) => `<option value="${v}" ${WF.st === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
         ${lessons.length ? `<select id="wls" style="flex:1;min-width:140px"><option value="">Mọi bài Boya</option>${lessons.map(l => `<option ${WF.lesson === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : ''}
       </div>
@@ -847,6 +855,291 @@ function addWords(box) {
     });
     save(); toast(`Đã nhập ${n} từ${bad ? `, bỏ qua ${bad} dòng lỗi` : ''}`); addWords(box);
   };
+}
+
+/* =========================================================
+   TRANG: LUYỆN ĐỀ (các dạng bài giống đề thi HSK)
+   ========================================================= */
+const EXAM_TYPES = [
+  { id: 'tf', sec: 'listen', name: 'Nghe – Đúng/Sai', part: '听力 · 判断对错', icon: '🎧', desc: 'Nghe một câu hoặc đoạn ngắn, phán đoán câu ★ đúng hay sai.', lv: ['3', '4', '5'] },
+  { id: 'dlg', sec: 'listen', name: 'Nghe hội thoại', part: '听力 · 对话', icon: '👂', desc: 'Nghe hội thoại nam – nữ và câu hỏi, chọn đáp án đúng.', lv: ['3', '4', '5'] },
+  { id: 'reply', sec: 'read', name: 'Chọn câu đáp phù hợp', part: '阅读 · 选择对应句子', icon: '↔️', desc: 'Đọc một câu, chọn câu trả lời / câu tiếp nối hợp lý.', lv: ['3', '4'] },
+  { id: 'fill', sec: 'read', name: 'Chọn từ điền chỗ trống', part: '阅读 · 选词填空', icon: '🔤', desc: 'Chọn từ đúng điền vào chỗ trống trong câu.', lv: ['3', '4', '5'] },
+  { id: 'abc', sec: 'read', name: 'Sắp xếp câu ABC', part: '阅读 · 排列顺序', icon: '🔀', desc: 'Sắp xếp 3 câu A, B, C thành đoạn văn đúng.', lv: ['4', '5'] },
+  { id: 'read', sec: 'read', name: 'Đọc hiểu đoạn văn', part: '阅读 · 短文理解', icon: '📖', desc: 'Đọc đoạn văn ngắn, trả lời câu hỏi.', lv: ['3', '4', '5'] },
+  { id: 'order', sec: 'write', name: 'Sắp xếp từ thành câu', part: '书写 · 完成句子', icon: '🧱', desc: 'Bấm các cụm từ theo đúng thứ tự để thành câu.', lv: ['3', '4', '5'] },
+  { id: 'pinyin', sec: 'write', name: 'Nhìn pinyin viết chữ', part: '书写 · 看拼音写汉字', icon: '✍️', desc: 'Gõ chữ Hán còn thiếu dựa vào pinyin (cần bộ gõ tiếng Trung).', lv: ['3', '4'] },
+];
+const SEC_NAME = { listen: '听力 Nghe', read: '阅读 Đọc', write: '书写 Viết' };
+const MOCK_PLAN = {
+  '3': { tf: 5, dlg: 4, reply: 3, fill: 4, read: 3, order: 3, pinyin: 2 },
+  '4': { tf: 5, dlg: 4, fill: 5, abc: 3, read: 3, order: 4 },
+  '5': { tf: 4, dlg: 3, fill: 5, abc: 3, read: 3, order: 3 },
+};
+let EX = { lv: '3', used: {}, right: 0, total: 0, q: null, mock: null, timer: null };
+
+// lấy câu hỏi đúng cấp; nếu không đủ thì lấy thêm cấp gần nhất
+function levelPool(items, lv, getLv, need = 1) {
+  const order = { '3': ['3', '4', '5'], '4': ['4', '3', '5'], '5': ['5', '4', '3'] }[lv];
+  let out = [];
+  for (const l of order) { if (out.length >= need) break; out = out.concat(items.filter(x => getLv(x) === l)); }
+  return out;
+}
+function pickFresh(key, pool) {
+  const used = EX.used[key] || (EX.used[key] = new Set());
+  let cand = pool.filter(x => !used.has(x));
+  if (!cand.length) { used.clear(); cand = pool; }
+  const x = pick(cand); used.add(x); return x;
+}
+function speakSeq(texts, rate) {
+  if (!('speechSynthesis' in window)) { toast('Trình duyệt không hỗ trợ đọc tiếng'); return; }
+  speechSynthesis.cancel(); let i = 0;
+  const next = () => {
+    if (i >= texts.length) return;
+    const u = new SpeechSynthesisUtterance(texts[i++]);
+    u.lang = 'zh-CN'; if (zhVoice) u.voice = zhVoice; u.rate = rate || S.settings.rate;
+    u.onend = () => setTimeout(next, 700);
+    speechSynthesis.speak(u);
+  };
+  next();
+}
+const letters = 'ABCD';
+const stripSpeaker = t => t.replace(/^[男女]：/, '');
+const listenBtns = `<div class="row" style="justify-content:center;margin:6px 0 14px">
+  <button class="btn primary" data-play="1" style="font-size:18px;padding:10px 22px">🔊 Nghe</button>
+  <button class="btn" data-play="0.65">🐢 Nghe chậm</button></div>`;
+
+const GEN = {
+  tf(lv) {
+    const it = pickFresh('tf' + lv, levelPool(EX_TF, lv, x => x[0], 6));
+    return { kind: 'mcq', type: 'tf', audio: [it[1]],
+      html: `<div class="muted small center">Nghe và phán đoán câu dưới đây đúng (对) hay sai (错)</div>${listenBtns}
+        <div class="star">★ <span class="hz">${esc(it[2])}</span></div>`,
+      options: ['对 (Đúng)', '错 (Sai)'], answer: it[3] ? 0 : 1,
+      explain: `<div class="hz">${esc(it[1])}</div><div class="small muted">${esc(it[4])}</div>` };
+  },
+  dlg(lv) {
+    const it = pickFresh('dlg' + lv, levelPool(EX_DLG, lv, x => x[0], 5));
+    return { kind: 'mcq', type: 'dlg', audio: [...it[1].map(stripSpeaker), '问：' + it[2]],
+      html: `<div class="muted small center">Nghe hội thoại và câu hỏi, chọn đáp án đúng</div>${listenBtns}`,
+      options: it[3], hz: true, answer: it[4],
+      explain: `${it[1].map(l => `<div class="hz">${esc(l)}</div>`).join('')}<div class="hz">问：${esc(it[2])}</div><div class="small muted">${esc(it[5])}</div>` };
+  },
+  reply() {
+    const pairs = DIALOGUES.flatMap(d => d.lines.slice(0, -1).map((l, i) => ({ d: d.id, q: l, a: d.lines[i + 1] })));
+    const it = pickFresh('reply', pairs);
+    const others = shuffle(pairs.filter(p => p.d !== it.d)).slice(0, 3).map(p => p.a[1]);
+    const opts = shuffle([it.a[1], ...others]);
+    return { kind: 'mcq', type: 'reply',
+      html: `<div class="muted small center">Chọn câu đáp / câu tiếp theo phù hợp nhất</div><div class="q-sent hz">${esc(it.q[1])}</div>`,
+      options: opts, hz: true, answer: opts.indexOf(it.a[1]),
+      explain: `<div class="hz">${esc(it.q[1])} — ${esc(it.a[1])}</div><div class="small muted">${esc(it.q[3])} — ${esc(it.a[3])}</div>` };
+  },
+  fill(lv) {
+    const ok = w => w.ex && w.ex.includes(w.h);
+    const pool = levelPool(VOCAB.filter(ok), lv, w => w.level, 20);
+    const w = pickFresh('fill' + lv, pool);
+    const sent = w.ex.replace(w.h, '（　　）');
+    const cands = pool.filter(x => x.h !== w.h && !w.ex.includes(x.h) && x.h.length === w.h.length);
+    const ds = shuffle(cands.length >= 3 ? cands : pool.filter(x => x.h !== w.h && !w.ex.includes(x.h))).slice(0, 3).map(x => x.h);
+    const opts = shuffle([w.h, ...ds]);
+    return { kind: 'mcq', type: 'fill',
+      html: `<div class="muted small center">Chọn từ thích hợp điền vào chỗ trống</div><div class="q-sent hz">${esc(sent)}</div>`,
+      options: opts, hz: true, answer: opts.indexOf(w.h),
+      explain: `<div class="row" style="gap:6px"><span class="hz">${esc(w.ex)}</span>${sayBtn(w.ex)}</div><div class="small muted">${esc(w.exv)}</div>
+        <div class="small"><span class="hz">${esc(w.h)}</span> <span style="color:var(--red)">${esc(w.p)}</span>: ${esc(w.v)}</div>` };
+  },
+  abc(lv) {
+    const it = pickFresh('abc' + lv, levelPool(EX_ABC, lv, x => x[0], 6));
+    const perms = ['ABC', 'ACB', 'BAC', 'BCA', 'CAB', 'CBA'];
+    const opts = shuffle([it[4], ...shuffle(perms.filter(p => p !== it[4])).slice(0, 3)]);
+    const sent = { A: it[1], B: it[2], C: it[3] };
+    return { kind: 'mcq', type: 'abc',
+      html: `<div class="muted small center">Sắp xếp các câu sau thành một đoạn văn hoàn chỉnh</div>
+        <div class="abc">${['A', 'B', 'C'].map(k => `<div><b>${k}</b> <span class="hz">${esc(sent[k])}</span></div>`).join('')}</div>`,
+      options: opts.map(o => o.split('').join(' → ')), answer: opts.indexOf(it[4]),
+      explain: `<div class="hz">${esc(it[4].split('').map(k => sent[k]).join('，'))}。</div><div class="small muted">${esc(it[5])}</div>` };
+  },
+  read(lv) {
+    const it = pickFresh('read' + lv, levelPool(EX_READ, lv, x => x[0], 4));
+    return { kind: 'mcq', type: 'read',
+      html: `<div class="passage hz">${esc(it[1])}</div><div class="q-sent hz" style="font-size:19px">问：${esc(it[2])}</div>`,
+      options: it[3], hz: true, answer: it[4],
+      explain: `<div class="small muted">${esc(it[5])}</div>` };
+  },
+  order(lv) {
+    const it = pickFresh('order' + lv, levelPool(ORDER_SENTENCES, lv, x => x[2], 8));
+    return { kind: 'order', type: 'order', chunks: it[0].split(' '), answer: it[0].replace(/ /g, ''), vi: it[1] };
+  },
+  pinyin(lv) {
+    const pool = levelPool(VOCAB.filter(w => w.ex && w.ex.includes(w.h) && w.h.length <= 2), lv, w => w.level, 20);
+    const w = pickFresh('pinyin' + lv, pool);
+    const [a, b] = [w.ex.indexOf(w.h), w.h.length];
+    return { kind: 'input', type: 'pinyin', answer: w.h,
+      html: `<div class="muted small center">Viết chữ Hán cho phần pinyin được gạch chân</div>
+        <div class="q-sent hz">${esc(w.ex.slice(0, a))}<span class="pyblank">${esc(w.p)}</span>${esc(w.ex.slice(a + b))}</div>`,
+      explain: `<div class="row" style="gap:6px"><span class="hz">${esc(w.ex)}</span>${sayBtn(w.ex)}</div><div class="small muted">${esc(w.exv)}</div>
+        <div class="small"><span class="hz">${esc(w.h)}</span>: ${esc(w.v)} · <a href="#/hanzi/write/${encodeURIComponent(w.h)}">✍️ luyện viết</a></div>` };
+  },
+};
+
+// vẽ một câu hỏi; gọi onAnswer(ok) khi trả lời xong
+function renderQ(box, q, { onAnswer, onNext, nextLabel = 'Câu tiếp →', head = '' }) {
+  const fb = (ok, extra = '') => `<div class="feedback">${ok ? '✅ Chính xác!' : '❌ Chưa đúng.'} ${extra}<div style="margin-top:6px">${q.explain || ''}</div></div>
+    <button class="btn primary" id="qNext" style="margin-top:12px;width:100%">${nextLabel}</button>`;
+  const finish = ok => {
+    onAnswer(ok);
+    const n = $('#qNext', box); if (n) { n.onclick = onNext; n.focus(); }
+  };
+  if (q.kind === 'mcq') {
+    box.innerHTML = `${head}${q.html}<div class="options ${q.options.length === 2 ? 'two' : ''}">${q.options.map((o, i) => `<button class="opt ${q.hz ? 'hzo' : ''}" data-i="${i}"><b class="lt">${letters[i]}</b> ${esc(o)}</button>`).join('')}</div><div class="qfb"></div>`;
+    $$('.opt', box).forEach(b => b.onclick = () => {
+      const ok = +b.dataset.i === q.answer;
+      $$('.opt', box).forEach(x => { x.disabled = true; if (+x.dataset.i === q.answer) x.classList.add('right'); });
+      if (!ok) b.classList.add('wrong');
+      $('.qfb', box).innerHTML = fb(ok); finish(ok);
+    });
+    if (q.audio) {
+      $$('[data-play]', box).forEach(b => b.onclick = () => speakSeq(q.audio, +b.dataset.play === 1 ? undefined : +b.dataset.play));
+      setTimeout(() => speakSeq(q.audio), 300);
+    }
+  } else if (q.kind === 'input') {
+    box.innerHTML = `${head}${q.html}
+      <div class="row" style="justify-content:center"><input type="text" id="qIn" autocomplete="off" style="max-width:180px;font-family:var(--hz);font-size:24px;text-align:center" placeholder="汉字">
+      <button class="btn primary" id="qChk">Kiểm tra</button><button class="btn" id="qGive">Xem đáp án</button></div><div class="qfb"></div>`;
+    const check = give => {
+      const v = $('#qIn', box).value.replace(/\s/g, ''); if (!v && !give) { toast('Hãy gõ chữ Hán'); return; }
+      const ok = !give && v === q.answer;
+      $('#qIn', box).disabled = true; $('#qChk', box).remove(); $('#qGive', box).remove();
+      $('.qfb', box).innerHTML = fb(ok, ok ? '' : `Đáp án: <b class="hz" style="font-size:22px">${esc(q.answer)}</b>`); finish(ok);
+    };
+    $('#qChk', box).onclick = () => check(false); $('#qGive', box).onclick = () => check(true);
+    $('#qIn', box).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) check(false); };
+    $('#qIn', box).focus();
+  } else { // order
+    let pool = shuffle(q.chunks.map((c, i) => ({ c, i }))), picked = [], done = false;
+    if (pool.every((x, k) => x.i === k) && pool.length > 1) pool.reverse();
+    const draw = () => {
+      box.innerHTML = `${head}<div class="muted small center">Sắp xếp các từ thành câu hoàn chỉnh</div>
+        <div class="chunks answer" style="margin:12px 0">${picked.map((x, k) => `<button class="chunk" data-a="${k}">${esc(x.c)}</button>`).join('') || '<span class="muted small" style="align-self:center">Bấm các cụm từ bên dưới…</span>'}</div>
+        <div class="chunks">${pool.map((x, k) => `<button class="chunk" data-p="${k}">${esc(x.c)}</button>`).join('')}</div>
+        ${done ? '' : `<div class="row"><button class="btn primary" id="oChk" ${pool.length ? 'disabled' : ''}>Kiểm tra</button><button class="btn" id="oClr">Xóa</button></div>`}<div class="qfb"></div>`;
+      if (done) return;
+      $$('[data-p]', box).forEach(b => b.onclick = () => { picked.push(pool.splice(+b.dataset.p, 1)[0]); draw(); });
+      $$('[data-a]', box).forEach(b => b.onclick = () => { pool.push(picked.splice(+b.dataset.a, 1)[0]); draw(); });
+      $('#oClr', box).onclick = () => { pool.push(...picked); picked = []; draw(); };
+      $('#oChk', box).onclick = () => {
+        const ok = picked.map(x => x.c).join('') === q.answer; done = true; draw();
+        q.explain = `Đáp án gợi ý: <span class="hz" style="font-size:19px">${esc(q.answer)}。</span> ${sayBtn(q.answer)}<div class="small muted">${esc(q.vi)}</div>`;
+        $('.qfb', box).innerHTML = fb(ok); finish(ok);
+      };
+    };
+    draw();
+  }
+}
+
+function examHistoryHtml(n) {
+  const log = (S.examLog || []).slice(-n).reverse();
+  if (!log.length) return '<p class="small muted">Chưa làm bài thi thử nào. <a href="#/exam">Thử ngay →</a></p>';
+  return `<div class="small" style="margin-bottom:8px"><b>Thi thử gần đây:</b> ${log.map(l => `<span class="badge l${l.lv}" title="${l.d}">${levelName(l.lv)}: ${l.score}/300</span>`).join(' ')}</div>`;
+}
+
+routes.exam = (app, [mode, arg]) => {
+  clearInterval(EX.timer);
+  if (mode === 'practice' && GEN[arg]) return examPractice(app, arg);
+  if (mode === 'mock') return examMock(app);
+  const types = EXAM_TYPES.filter(t => t.lv.includes(EX.lv));
+  const plan = MOCK_PLAN[EX.lv], nq = Object.values(plan).reduce((a, b) => a + b, 0);
+  app.innerHTML = `
+    <h1>📝 Luyện đề HSK</h1>
+    <p class="sub">Các dạng bài mô phỏng đề thi thật. Nghe dùng giọng đọc của trình duyệt; mỗi câu đều có giải thích và bản dịch.</p>
+    <div class="tabs">${['3', '4', '5'].map(l => `<button class="tab ${EX.lv === l ? 'active' : ''}" data-lv="${l}">${levelName(l)}</button>`).join('')}</div>
+    <div class="card mockcard">
+      <div class="row"><div style="flex:1;min-width:220px"><h2 style="margin:0">🏁 Thi thử mini ${levelName(EX.lv)}</h2>
+        <p class="small muted" style="margin:4px 0 0">${nq} câu trộn đủ 3 phần Nghe – Đọc – Viết, chấm điểm quy đổi thang 300 (đạt ≥ 180), khoảng 15–20 phút.</p></div>
+        <a class="btn primary" href="#/exam/mock">Bắt đầu thi thử</a></div>
+      <div style="margin-top:10px">${examHistoryHtml(8)}</div>
+    </div>
+    ${['listen', 'read', 'write'].map(sec => `
+      <h2 style="margin-top:22px">${SEC_NAME[sec]}</h2>
+      <div class="grid g3">${types.filter(t => t.sec === sec).map(t => `
+        <a class="card typecard" href="#/exam/practice/${t.id}">
+          <div class="row"><span style="font-size:24px">${t.icon}</span><div><b>${t.name}</b><div class="small muted hz">${t.part}</div></div></div>
+          <p class="small" style="margin:8px 0 0;color:var(--ink)">${t.desc}</p></a>`).join('')}</div>`).join('')}`;
+  $$('[data-lv]', app).forEach(b => b.onclick = () => { EX.lv = b.dataset.lv; render(); });
+};
+
+function examPractice(app, type) {
+  const t = EXAM_TYPES.find(x => x.id === type);
+  const lv = t.lv.includes(EX.lv) ? EX.lv : t.lv[0];
+  if (EX.type !== type + lv) { EX.type = type + lv; EX.right = 0; EX.total = 0; }
+  app.innerHTML = `
+    <div class="row"><a class="btn sm" href="#/exam">← Luyện đề</a><span class="spacer"></span>
+      <span class="muted">Đúng: <b id="exScore">${EX.right}/${EX.total}</b></span></div>
+    <h1 style="margin-top:12px">${t.icon} ${t.name} <span class="badge l${lv}" style="vertical-align:middle">${levelName(lv)}</span></h1>
+    <p class="sub"><span class="hz">${t.part}</span> · ${t.desc}</p>
+    <div class="card qcard" id="exBox"></div>`;
+  const next = () => {
+    renderQ($('#exBox'), GEN[type](lv), {
+      onAnswer: ok => { EX.total++; if (ok) EX.right++; markStudied(); $('#exScore').textContent = `${EX.right}/${EX.total}`; },
+      onNext: next,
+    });
+  };
+  next();
+}
+
+function examMock(app) {
+  if (!EX.mock || EX.mock.done || EX.mock.lv !== EX.lv) {
+    const plan = MOCK_PLAN[EX.lv]; const qs = [];
+    for (const t of EXAM_TYPES) for (let i = 0; i < (plan[t.id] || 0); i++) qs.push({ ...GEN[t.id](EX.lv), sec: t.sec, tname: t.name });
+    EX.mock = { lv: EX.lv, qs, i: 0, res: [], start: Date.now(), done: false };
+  }
+  const M = EX.mock;
+  if (M.i >= M.qs.length) return examResult(app);
+  const q = M.qs[M.i], t = EXAM_TYPES.find(x => x.id === q.type);
+  app.innerHTML = `
+    <div class="row"><a class="btn sm" href="#/exam">✕ Thoát</a><span class="spacer"></span>
+      <span class="muted">⏱ <b id="mkT">0:00</b></span></div>
+    <h1 style="margin-top:12px">🏁 Thi thử ${levelName(M.lv)}</h1>
+    <div class="row small muted"><span>Câu ${M.i + 1}/${M.qs.length} · ${SEC_NAME[q.sec]} · ${t.name}</span></div>
+    <div class="progress" style="margin:8px 0 16px"><div style="width:${pct(M.i, M.qs.length)}%"></div></div>
+    <div class="card qcard" id="mkBox"></div>`;
+  const tick = () => { const s = Math.floor((Date.now() - M.start) / 1000); const el = $('#mkT'); if (!el) return clearInterval(EX.timer); el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  clearInterval(EX.timer); EX.timer = setInterval(tick, 1000); tick();
+  renderQ($('#mkBox'), q, {
+    onAnswer: ok => { M.res.push({ type: q.type, sec: q.sec, ok }); markStudied(); },
+    onNext: () => { M.i++; examMock(app); },
+    nextLabel: M.i + 1 < M.qs.length ? 'Câu tiếp →' : 'Xem kết quả →',
+  });
+}
+
+function examResult(app) {
+  const M = EX.mock; clearInterval(EX.timer);
+  const sec = s => { const r = M.res.filter(x => x.sec === s); return r.length ? Math.round(r.filter(x => x.ok).length / r.length * 100) : 0; };
+  const secs = { listen: sec('listen'), read: sec('read'), write: sec('write') };
+  const score = secs.listen + secs.read + secs.write;
+  if (!M.done) { M.done = true; S.examLog = [...(S.examLog || []), { d: today(), lv: M.lv, score, secs }]; save(); }
+  const byType = EXAM_TYPES.map(t => { const r = M.res.filter(x => x.type === t.id); return [t, r.filter(x => x.ok).length, r.length]; }).filter(x => x[2]);
+  const weak = byType.filter(([, a, b]) => a / b < 0.7);
+  const mins = Math.round((Date.now() - M.start) / 60000);
+  app.innerHTML = `
+    <h1>🏁 Kết quả thi thử ${levelName(M.lv)}</h1>
+    <div class="card center" style="padding:26px">
+      <div style="font-size:52px;font-weight:800;color:${score >= 180 ? 'var(--green)' : 'var(--red)'}">${score}<span style="font-size:22px;color:var(--muted)">/300</span></div>
+      <div style="font-size:18px;font-weight:600">${score >= 240 ? 'Xuất sắc! Sẵn sàng cho cấp tiếp theo 🎉' : score >= 180 ? 'Đạt! Cố thêm để lên ≥ 240 nhé 💪' : 'Chưa đạt — luyện thêm các dạng bài yếu bên dưới'}</div>
+      <div class="small muted">Thời gian: ${mins} phút · Điểm quy đổi để tham khảo, không thay thế đề thi thật</div>
+    </div>
+    <div class="grid g3" style="margin-top:16px">${Object.entries(secs).map(([k, v]) => `
+      <div class="card"><div class="row"><b>${SEC_NAME[k]}</b><span class="spacer"></span><b>${v}/100</b></div>
+      <div class="progress" style="margin-top:8px"><div style="width:${v}%;background:${v >= 60 ? 'var(--green)' : 'var(--red)'}"></div></div></div>`).join('')}</div>
+    <div class="card" style="margin-top:16px"><h2>Chi tiết theo dạng bài</h2>
+      ${byType.map(([t, a, b]) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>${t.icon} ${t.name}</span><span class="spacer"></span>
+        <b style="color:${a / b >= 0.7 ? 'var(--green)' : 'var(--red)'}">${a}/${b}</b><a class="btn sm" href="#/exam/practice/${t.id}">Luyện</a></div>`).join('')}
+      ${weak.length ? `<p class="small" style="margin-top:12px">👉 Nên luyện thêm: <b>${weak.map(([t]) => t.name).join(', ')}</b></p>` : ''}
+    </div>
+    <div class="row" style="margin-top:16px"><a class="btn" href="#/exam">← Luyện đề</a><span class="spacer"></span>
+      <button class="btn primary" id="mkAgain">Thi lại đề mới</button></div>`;
+  $('#mkAgain').onclick = () => { EX.mock = null; render(); };
 }
 
 // ---------- khởi động ----------

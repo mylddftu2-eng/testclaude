@@ -237,72 +237,99 @@ const ORDER_SENTENCES = [
   ['那家 饭馆 的 菜 味道 相当 不错', 'Món ăn của quán đó vị khá ngon.'],
 ];
 
-// ===== Lộ trình HSK4 → HSK5 (24 tuần) =====
+// ===== Lộ trình HSK3 → HSK4 → HSK5 (32 tuần) =====
+const TOTAL_WEEKS = 32;
 const PHASES = [
-  { id: 1, name: 'Củng cố nền HSK4', from: 1, to: 4, color: '#2a9d8f',
-    book: 'Boya: ôn lại các bài đã học (准中级加速篇) và bắt đầu 中级冲刺篇 I',
-    goal: 'Nắm chắc từ trọng điểm HSK4, nhận mặt chữ không cần pinyin, tự giới thiệu trôi chảy 2 phút.',
-    words: '4', newWords: 40 },
-  { id: 2, name: 'Bước vào HSK5 (phần 1)', from: 5, to: 12, color: '#e9c46a',
-    book: 'Boya 中级冲刺篇 I — mỗi tuần 1 bài (từ mới + bài khóa + bài tập)',
-    goal: 'Học từ HSK5 đều đặn, nắm các cấu trúc liên từ, giao tiếp được các chủ đề đời sống.',
+  { id: 1, name: 'Ôn chắc HSK3', from: 1, to: 4, color: '#2a9d8f',
+    book: 'Boya: ôn lại các bài đã học ở trình độ HSK3 (初级 / 准中级加速篇 I)',
+    goal: 'Nhận mặt chữ ~270 từ HSK3 không cần pinyin, nắm ngữ pháp cơ bản (把, 被, 比, bổ ngữ). Thi thử HSK3 ≥ 240/300.',
+    words: '3', newWords: 70 },
+  { id: 2, name: 'Học kỹ HSK4', from: 5, to: 12, color: '#3a86c8',
+    book: 'Boya 准中级加速篇 / 中级冲刺篇 I — mỗi tuần 1 bài (từ mới + bài khóa + bài tập)',
+    goal: 'Học ~370 từ HSK4 trọng điểm, nắm liên từ HSK4, quen tất cả dạng đề HSK4.',
+    words: '4', newWords: 50 },
+  { id: 3, name: 'Về đích HSK4', from: 13, to: 16, color: '#e9c46a',
+    book: 'Luyện đề HSK4 + ôn từ yếu; có thể đăng ký thi HSK4 thật',
+    goal: 'Thi thử HSK4 ≥ 240/300 (đỗ: 180). Khi đạt, chuyển sang HSK5.',
+    words: '4', newWords: 30 },
+  { id: 4, name: 'Bước vào HSK5', from: 17, to: 28, color: '#f4a261',
+    book: 'Boya 中级冲刺篇 I, II — mỗi tuần 1 bài; đọc thêm bài báo ngắn',
+    goal: 'Học từ HSK5, cấu trúc câu phức, đọc đoạn 300–500 chữ, viết đoạn 80 chữ.',
     words: '5', newWords: 40 },
-  { id: 3, name: 'Tăng tốc HSK5 (phần 2)', from: 13, to: 20, color: '#f4a261',
-    book: 'Boya 中级冲刺篇 II — mỗi tuần 1 bài; đọc thêm bài báo ngắn',
-    goal: 'Đọc hiểu đoạn văn 300–500 chữ, viết đoạn 80 chữ, bày tỏ quan điểm có lập luận.',
-    words: '5', newWords: 40 },
-  { id: 4, name: 'Luyện đề & nước rút', from: 21, to: 24, color: '#e76f51',
+  { id: 5, name: 'Luyện đề HSK5', from: 29, to: 32, color: '#e76f51',
     book: 'Đề thi HSK5 thật (bộ đề chính thức) + sổ lỗi sai',
-    goal: 'Làm đề đủ giờ, quản lý thời gian, đạt ≥ 210/300 trong đề thử (đỗ: 180).',
+    goal: 'Làm đề đủ giờ, quản lý thời gian, thi thử ≥ 210/300 (đỗ: 180).',
     words: 'all', newWords: 0 },
 ];
 
 function buildWeeks() {
   const weeks = [];
   const topics = PHRASE_TOPICS.map(t => t.name);
-  // phân bổ ngữ pháp: tuần 1-4 → 0..3, tuần 5-20 → phần còn lại
-  const gFor = w => {
-    if (w <= 4) return [w - 1];
-    if (w > 20) return [];
-    const rest = GRAMMAR.length - 4; // số mục còn lại
-    const per = rest / 16;
-    const s = 4 + Math.floor((w - 5) * per), e = 4 + Math.floor((w - 4) * per);
-    const arr = []; for (let i = s; i < e; i++) arr.push(i); return arr;
+  // chia đều danh sách ngữ pháp của một cấp cho một khoảng tuần
+  const spread = (lv, from, to, w) => {
+    const list = GRAMMAR.filter(g => g.lv === lv);
+    const n = to - from + 1, per = list.length / n, k = w - from;
+    return list.slice(Math.floor(k * per), Math.floor((k + 1) * per)).map(g => g.pat.split(' (')[0]);
   };
-  for (let w = 1; w <= 24; w++) {
+  const examNames = { tf: 'Nghe Đúng/Sai', dlg: 'Nghe hội thoại', fill: 'Chọn từ điền chỗ trống', reply: 'Chọn câu đáp', read: 'Đọc hiểu đoạn văn', order: 'Sắp xếp từ thành câu', pinyin: 'Nhìn pinyin viết chữ', abc: 'Sắp xếp câu ABC' };
+  const rot3 = ['fill', 'tf', 'reply', 'order'], rot4 = ['fill', 'tf', 'dlg', 'abc', 'read', 'order'];
+  const cg = CONFUSABLES.length;
+  for (let w = 1; w <= TOTAL_WEEKS; w++) {
     const ph = PHASES.find(p => w >= p.from && w <= p.to);
-    const g = gFor(w).map(i => GRAMMAR[i].pat).join(' · ');
     const topic = topics[(w - 1) % topics.length];
-    const cg = CONFUSABLES.length, per = Math.ceil(cg / 20);
-    const conf = w <= 20 ? `nhóm ${((w - 1) * per) % cg + 1}–${Math.min(((w - 1) * per) % cg + per, cg)}` : 'ôn lại tất cả';
-    let tasks;
+    const conf = `nhóm ${((w - 1) * 2) % cg + 1}–${((w - 1) * 2) % cg + 2}`;
+    let g = [], tasks;
+    if (ph.id === 1) g = spread('3', 1, 4, w);
+    if (ph.id === 2) g = spread('4', 5, 12, w);
+    if (ph.id === 4) g = spread('5', 17, 28, w);
+    const gTask = g.length ? `Ngữ pháp: ${g.join(' · ')}` : 'Ngữ pháp: ôn lại các cấu trúc đã học, làm lại câu sai';
     if (ph.id === 1) {
+      const ex = rot3[(w - 1) % rot3.length], ex2 = rot3[w % rot3.length];
       tasks = [
-        `Thẻ từ: học ${ph.newWords} từ HSK4 mới + làm hết thẻ ôn mỗi ngày`,
-        'Boya: 1 bài/tuần — đọc to bài khóa 3 lần, chép từ mới, thêm vào "Từ của tôi"',
-        `Nhớ mặt chữ: chữ dễ nhầm ${conf} + 10 phút luyện viết/ngày`,
-        `Ngữ pháp: ${g}`,
+        `Thẻ từ HSK3: ~${ph.newWords} từ/tuần (10 từ/ngày) + làm hết thẻ ôn`,
+        `Nhớ mặt chữ: quiz "Chữ → Nghĩa" 20 câu/ngày, chữ dễ nhầm ${conf}`,
+        gTask,
+        `Luyện đề HSK3: dạng "${examNames[ex]}" và "${examNames[ex2]}" (mỗi dạng 10 câu)`,
         `Giao tiếp: chủ đề "${topic}" — nghe & nói lại từng câu`,
-        w === 4 ? 'Làm 1 đề HSK4 đủ giờ để đánh giá (mục tiêu ≥ 240/300)' : 'Cuối tuần: viết nhật ký 50 chữ dùng 5 từ mới',
+        w === 4 ? 'Làm "Thi thử mini HSK3" — đạt ≥ 80% thì sang HSK4' : 'Boya: đọc to lại 1 bài khóa cũ, chép từ chưa thuộc vào "Từ của tôi"',
       ];
-    } else if (ph.id === 2 || ph.id === 3) {
+    } else if (ph.id === 2) {
+      const ex = rot4[(w - 5) % rot4.length], ex2 = rot4[(w - 4) % rot4.length];
       tasks = [
-        `Thẻ từ: ${ph.newWords} từ HSK5 mới/tuần + từ mới bài Boya`,
-        'Boya: 1 bài/tuần — nghe bài khóa, shadowing 15 phút/ngày',
-        `Ngữ pháp: ${g}`,
+        `Thẻ từ HSK4: ~${ph.newWords} từ mới/tuần + từ mới bài Boya`,
+        'Boya: 1 bài/tuần — nghe bài khóa, đọc to 3 lần, thêm từ mới vào "Từ của tôi"',
+        gTask,
+        `Luyện đề HSK4: dạng "${examNames[ex]}" và "${examNames[ex2]}" (mỗi dạng 10–15 câu)`,
         `Giao tiếp: chủ đề "${topic}" + 1 hội thoại nhập vai`,
-        ph.id === 2 ? `Nhớ mặt chữ: chữ dễ nhầm ${conf} + quiz 20 câu` : 'Sắp xếp câu: 10 câu + đọc 1 bài báo ngắn/ngày',
-        ph.id === 2 ? 'Viết: đoạn 60–80 chữ dùng 5 từ đã học' : 'Viết: đoạn 80 chữ theo đề HSK5 (5 từ cho sẵn / theo tranh)',
+        `Nhớ mặt chữ: chữ dễ nhầm ${conf} + 10 phút luyện viết/ngày`,
       ];
-      if (w === 12) tasks.push('Kiểm tra giữa kỳ: làm 1 đề HSK5 (không cần đủ giờ), ghi lại phần yếu');
-      if (w === 20) tasks.push('Làm 1 đề HSK5 đủ 125 phút, chấm điểm');
+      if (w === 8 || w === 12) tasks.push('Làm "Thi thử mini HSK4", ghi lại dạng bài yếu nhất');
+    } else if (ph.id === 3) {
+      tasks = [
+        'Làm 2 lần "Thi thử mini HSK4" trong tuần + 1 đề HSK4 thật đủ giờ',
+        'Ôn hết thẻ HSK3 + HSK4 tới hạn; lọc từ "Đang học" trong mục Từ vựng để ôn thêm',
+        'Luyện riêng dạng bài có điểm thấp nhất (xem lịch sử thi thử)',
+        'Viết: mỗi ngày 2 câu với từ HSK4 (dạng 看图用词造句)',
+        `Giao tiếp: chủ đề "${topic}"`,
+        w === 16 ? 'Đạt ≥ 80% thi thử HSK4 → bắt đầu HSK5 tuần sau 🎉' : 'Nghe: shadowing 1 hội thoại/ngày',
+      ];
+    } else if (ph.id === 4) {
+      tasks = [
+        `Thẻ từ HSK5: ~${ph.newWords} từ mới/tuần + từ mới bài Boya`,
+        'Boya 中级冲刺篇: 1 bài/tuần — nghe bài khóa, shadowing 15 phút/ngày',
+        gTask,
+        `Luyện đề HSK5: ${['Chọn từ điền chỗ trống', 'Đọc hiểu đoạn văn', 'Nghe hội thoại', 'Sắp xếp câu ABC'][(w - 17) % 4]} + Sắp xếp từ thành câu`,
+        `Giao tiếp: chủ đề "${topic}" — bày tỏ quan điểm 1 phút`,
+        'Viết: đoạn 80 chữ dùng 5 từ đã học',
+      ];
+      if (w === 22 || w === 28) tasks.push('Làm "Thi thử mini HSK5" + 1 đề HSK5 thật');
     } else {
-      tasks = w < 24 ? [
+      tasks = w < TOTAL_WEEKS ? [
         'Làm 1 đề HSK5 đủ giờ (Nghe ~30′ · Đọc 45′ · Viết 40′)',
         'Chấm điểm, ghi mọi lỗi sai vào sổ lỗi, xem lại từ chưa biết',
-        'Ôn hết thẻ tới hạn mỗi ngày (không thêm từ mới quá nhiều)',
+        'Ôn hết thẻ tới hạn mỗi ngày (không thêm nhiều từ mới)',
         'Viết 2 bài 80 chữ (1 bài theo từ cho sẵn, 1 bài theo tranh)',
-        'Shadowing 1 bài nghe/ngày, luyện tốc độ đọc',
+        '"Thi thử mini HSK5" 2 lần/tuần',
       ] : [
         'Làm đề cuối cùng vào đúng khung giờ thi thật',
         'Đọc lại sổ lỗi sai và các cấu trúc ngữ pháp',
@@ -314,13 +341,12 @@ function buildWeeks() {
   }
   return weeks;
 }
-const WEEKS = buildWeeks();
 
 const DAILY_ROUTINE = [
   ['review', 'Ôn thẻ tới hạn', '10′'],
-  ['new', 'Học từ mới', '10′'],
-  ['hanzi', 'Nhớ mặt chữ / luyện viết', '10′'],
+  ['new', 'Học từ mới (10 từ)', '10′'],
+  ['exam', 'Luyện đề: 1 dạng bài, 10 câu', '10′'],
+  ['hanzi', 'Nhớ mặt chữ: quiz / luyện viết', '5′'],
   ['boya', 'Boya: bài khóa / nghe', '15′'],
   ['talk', 'Giao tiếp: nghe & nói theo', '10′'],
-  ['write', 'Viết 3 câu nhật ký', '5′'],
 ];
