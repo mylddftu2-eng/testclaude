@@ -2,9 +2,17 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Lộ trình HSK5 · Học tiếng Trung cùng Boya</title>
-  <meta name="description" content="Học tiếng Trung từ HSK4 lên HSK5: thẻ từ lặp lại ngắt quãng, nhớ mặt chữ, giao tiếp, ngữ pháp và lộ trình 24 tuần theo giáo trình Boya.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Lộ trình HSK3 → HSK5 · Học tiếng Trung cùng Boya</title>
+  <meta name="description" content="Học tiếng Trung HSK3 → HSK4 → HSK5: thẻ từ lặp lại ngắt quãng, nhớ mặt chữ, luyện đề HSK, giao tiếp, ngữ pháp và lộ trình 32 tuần theo giáo trình Boya.">
+  <!-- Cài lên màn hình chính (PWA) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#c0392b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="HSK Boya">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23c0392b'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='white'>学</text></svg>">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -33,5 +41,11 @@
   <script src="js/data-content.js"></script>
   <script src="js/data-exam.js"></script>
   <script src="js/app.js"></script>
+  <script>
+    // đăng ký service worker để dùng offline (bỏ qua nếu trình xem không cho phép)
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* bỏ qua */ }
+    }
+  </script>
 </body>
 </html>

@@ -27,7 +27,8 @@ input, select, textarea { font: inherit; }
 
 /* ---------- top bar & nav ---------- */
 .topbar {
-  position: sticky; top: 0; z-index: 20; height: 56px;
+  position: sticky; top: 0; z-index: 20; height: calc(56px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top) !important;
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 20px; background: rgba(250,247,242,.92); backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--line);
