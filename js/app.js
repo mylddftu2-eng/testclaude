@@ -16,6 +16,12 @@ const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 
+// nút xác nhận 2 lần bấm (thay cho confirm(), vốn bị chặn ở một số trình xem)
+function confirmClick(btn, label, fn) {
+  if (btn.dataset.armed) { fn(); return; }
+  const old = btn.innerHTML; btn.dataset.armed = '1'; btn.innerHTML = label;
+  setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.innerHTML = old; } }, 3000);
+}
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1800);
@@ -219,6 +225,7 @@ routes.home = (app) => {
       </div>
       <div class="row" style="margin-top:14px">
         <button class="btn" id="bExport">⬇️ Xuất tiến độ (JSON)</button>
+        <button class="btn" id="bCopy">📋 Sao chép dữ liệu</button>
         <label class="btn">⬆️ Nhập tiến độ<input type="file" id="bImport" accept=".json" hidden></label>
         <span class="spacer"></span>
         <button class="btn" id="bReset" style="color:var(--red)">Xóa toàn bộ tiến độ</button>
@@ -247,7 +254,11 @@ routes.home = (app) => {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }));
     a.download = `hsk5-tien-do-${today()}.json`; a.click();
   };
-  $('#bReset').onclick = () => { if (confirm('Xóa toàn bộ tiến độ học? Không thể hoàn tác.')) { S = defaults(); save(); render(); } };
+  $('#bCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText(JSON.stringify(S)); toast('Đã sao chép — dán vào file .json để lưu'); }
+    catch (e) { toast('Không sao chép được'); }
+  };
+  $('#bReset').onclick = e => confirmClick(e.currentTarget, 'Bấm lần nữa để xóa hết', () => { S = defaults(); save(); toast('Đã xóa tiến độ'); render(); });
 };
 
 /* =========================================================
@@ -773,10 +784,9 @@ function wordList(box) {
         <td style="white-space:nowrap">${sayBtn(w.h)} <a class="icon-btn" href="#/hanzi/write/${encodeURIComponent(w.h)}" title="Luyện viết">✍️</a>
           ${w.level === 'c' ? `<button class="icon-btn" data-del="${esc(w.h)}" title="Xóa">🗑️</button>` : ''}</td></tr>`; }).join('')}</table>`
       : '<div class="empty"><div class="e">🔍</div>Không tìm thấy từ nào.</div>';
-    $$('[data-del]', box).forEach(b => b.onclick = () => {
-      if (!confirm(`Xóa từ "${b.dataset.del}"?`)) return;
+    $$('[data-del]', box).forEach(b => b.onclick = () => confirmClick(b, '✓?', () => {
       S.custom = S.custom.filter(c => c.h !== b.dataset.del); delete S.cards['c:' + b.dataset.del]; save(); draw();
-    });
+    }));
   };
   $('#wq').oninput = e => { WF.q = e.target.value.trim(); draw(); };
   $('#wlv').onchange = e => { WF.lv = e.target.value; draw(); };
